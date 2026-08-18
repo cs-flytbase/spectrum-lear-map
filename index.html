@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectrum — LEAR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,600&family=Geist:wght@400;500;600&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --orange:#D95B28; --gold:#B8860B; --green:#3A7A65; --teal:#2F7D8A;
+    --ink:#111111; --slate:#334155; --gray:#6B7280; --line:#DDDFE3;
+    --bg:#F5F5F7; --panel:#FFFFFF;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:'Geist',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--ink);overflow:hidden}
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:10;background:var(--panel)}
+  header{padding:15px 26px 12px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header .brand{display:flex;flex-direction:column;gap:3px}
+  header .eyebrow{font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--green);display:flex;align-items:center;gap:7px}
+  header .eyebrow::before{content:"";width:8px;height:8px;background:var(--green);display:inline-block}
+  header h1{font-family:'Lora',serif;font-size:21px;margin:0;font-weight:600;color:var(--ink);letter-spacing:-.01em}
+  header h1 em{font-style:italic;color:var(--green);font-weight:600}
+  .controls{margin-left:auto;display:flex;gap:7px;align-items:center}
+  .btn{font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:.03em;text-transform:uppercase;padding:7px 12px;border:1px solid var(--line);background:var(--panel);color:var(--slate);cursor:pointer;transition:all .12s}
+  .btn:hover{background:#F0F5F3;border-color:var(--green);color:var(--green)}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;padding:9px 26px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .legend span{font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--gray);display:flex;align-items:center;gap:7px}
+  .dot{width:9px;height:9px;display:inline-block}
+  #canvas{position:absolute;inset:0;top:0;cursor:grab;background:var(--bg)}
+  #canvas.dragging{cursor:grabbing}
+  #stage{position:absolute;left:0;top:0;transform-origin:0 0}
+  svg.links{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+  .node{position:absolute;width:250px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-left-width:3px;cursor:pointer;user-select:none;transition:border-color .12s,background .12s}
+  .node:hover{background:#FBFAF9;border-color:var(--green)}
+  .node .name{font-size:12.5px;font-weight:500;line-height:1.3;color:var(--ink)}
+  .node .note{font-family:'Geist Mono',monospace;font-size:9.5px;letter-spacing:.02em;color:var(--gray);margin-top:3px;line-height:1.3}
+  .node.root{background:var(--ink);border-color:var(--ink);color:#fff;width:210px;text-align:center}
+  .node.root .name{font-family:'Lora',serif;font-size:14px;color:#fff;font-weight:600}
+  .node.region .name{font-size:13px;font-family:'Lora',serif;font-weight:600;letter-spacing:-.01em}
+  .badge{position:absolute;right:-11px;top:50%;transform:translateY(-50%);background:var(--panel);border:1px solid var(--line);color:var(--gray);font-family:'Geist Mono',monospace;font-size:9.5px;padding:2px 6px;font-weight:600}
+  .hint{position:absolute;bottom:13px;left:26px;font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.03em;color:#B7B2AC}
+  #ov{position:relative;z-index:3;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 26px 6px;user-select:none;-webkit-user-select:none}
+  #ov svg{max-width:1040px;display:block;margin:0 auto}
+</style>
+</head>
+<body>
+<div id="topbar">
+<header>
+  <div class="brand">
+    <span class="eyebrow">FlytBase · Spectrum Pod</span>
+    <h1>The <em>LEAR</em> Pipeline</h1>
+  </div>
+  <div class="controls">
+    <button class="btn" id="expandAll">Expand all</button>
+    <button class="btn" id="collapse">Collapse</button>
+    <button class="btn" id="reset">Reset</button>
+  </div>
+</header>
+<div class="legend" id="legend"></div>
+<div id="ov">
+  <svg viewBox="0 0 1080 150" preserveAspectRatio="xMidYMid meet" width="100%" height="118">
+    <defs>
+      <linearGradient id="gF" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#3A7A65" stop-opacity="0.10"/><stop offset="1" stop-color="#3A7A65" stop-opacity="0.20"/>
+      </linearGradient>
+      <marker id="ar" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#B7B2AC"/></marker>
+    </defs>
+    <text x="540" y="15" text-anchor="middle" font-family="Geist Mono,monospace" font-size="10.5" letter-spacing="1.5" fill="#334155">RIGHT OF THE FUNNEL · RETAIN &amp; GROW</text>
+    <!-- widening funnel: narrow at knot (left), wide at right -->
+    <polygon points="70,64 70,86 1030,32 1030,118" fill="url(#gF)" stroke="#3A7A65" stroke-width="1.2"/>
+    <!-- knot marker -->
+    <circle cx="70" cy="75" r="7" fill="#111111"/>
+    <text x="70" y="102" text-anchor="middle" font-family="Geist Mono,monospace" font-size="8" letter-spacing=".5" fill="#6B7280">KNOT</text>
+    <!-- stage chips -->
+    <g font-family="Geist,sans-serif" font-size="13" text-anchor="middle">
+      <rect x="150" y="59" width="150" height="32" fill="#fff" stroke="#D95B28" stroke-width="1.4"/><text x="225" y="80" fill="#D95B28" font-weight="600">Land</text>
+      <rect x="345" y="59" width="150" height="32" fill="#fff" stroke="#B8860B" stroke-width="1.4"/><text x="420" y="80" fill="#B8860B" font-weight="600">Adopt</text>
+      <rect x="540" y="59" width="150" height="32" fill="#fff" stroke="#3A7A65" stroke-width="1.4"/><text x="615" y="80" fill="#3A7A65" font-weight="600">Expand</text>
+      <rect x="735" y="59" width="150" height="32" fill="#fff" stroke="#2F7D8A" stroke-width="1.4"/><text x="810" y="80" fill="#2F7D8A" font-weight="600">Renew</text>
+    </g>
+    <path d="M302,75 L343,75" stroke="#B7B2AC" stroke-width="1.3" marker-end="url(#ar)"/>
+    <path d="M497,75 L538,75" stroke="#B7B2AC" stroke-width="1.3" marker-end="url(#ar)"/>
+    <path d="M692,75 L733,75" stroke="#B7B2AC" stroke-width="1.3" marker-end="url(#ar)"/>
+    <text x="540" y="140" text-anchor="middle" font-family="Geist Mono,monospace" font-size="10" letter-spacing="1" fill="#5a8577">CS · NEEL + UNNATI · gates, not tracks · every interaction repeats discover → deliver → prove → expand</text>
+  </svg>
+</div>
+</div>
+<div id="canvas">
+  <div id="stage"><svg class="links" id="links"></svg></div>
+  <div class="hint">Click a node to expand / collapse · scroll to zoom · drag the background to pan</div>
+</div>
+
+<script>
+const ZONES=[
+  {name:"Land — clean handoff → first value",color:"#D95B28"},
+  {name:"Adopt — deepen usage + the sensor",color:"#B8860B"},
+  {name:"Expand — where NRR is made",color:"#3A7A65"},
+  {name:"Renew — the 6-month program",color:"#2F7D8A"}
+];
+const LA="#D95B28", AD="#B8860B", EX="#3A7A65", RN="#2F7D8A";
+
+const DATA={
+  name:"LEAR · retain & grow", root:true,
+  children:[
+    {name:"LAND — clean handoff → first value", note:"Unnati (Neel support) · gate: success plan signed both sides", color:LA, children:[
+      {name:"Deal intelligence transfer (SPICED)", c:true, children:[
+        {name:"Deal context · use case · commitments"},
+        {name:"Risks & gaps from the sales cycle"},
+        {name:"Validate committed deliverables vs capability"}
+      ]},
+      {name:"Success plan", c:true, children:[
+        {name:"Measurable criteria (ROI · adoption · ops)"},
+        {name:"Milestones · timeline · ownership"},
+        {name:"Stakeholder map (champion · buyer · blockers)"}
+      ]},
+      {name:"Kickoff → first value", c:true, children:[
+        {name:"Structured kickoff (WHO · WHY · WHAT)"},
+        {name:"Comms cadence + escalation paths"},
+        {name:"Onboarding → first flight → go-live (5 milestones, 30d)"},
+        {name:"Day 7 / 30 / 90 check-ins"}
+      ]},
+      {name:"Metric: time-to-first-value (< 45d)"}
+    ]},
+    {name:"ADOPT — deepen usage + the sensor", note:"Unnati (Neel support)", color:AD, children:[
+      {name:"Usage & adoption tracking", c:true, children:[
+        {name:"Mission frequency · feature usage · engagement"},
+        {name:"License / credit utilisation"},
+        {name:"Per-account usage gaps → intervention"}
+      ]},
+      {name:"Health as the standing job (0-100 · exceptions only)", c:true, children:[
+        {name:"Red flags: usage drop · dark · SEV · renewal-imminent"},
+        {name:"Correlate signal before surfacing (planned pause?)"}
+      ]},
+      {name:"Enablement", c:true, children:[
+        {name:"Group training / workshops (1:many)"},
+        {name:"Best-practice playbooks · academy"},
+        {name:"NPS / CSAT"}
+      ]},
+      {name:"The sensor — capture field intelligence", c:true, children:[
+        {name:"Support-ticket patterns (not just resolve)"},
+        {name:"Product gaps · feature requests (tagged vertical + use case)"},
+        {name:"→ Solution handbooks (per vertical)"},
+        {name:"→ Build priorities · → knot & outbound"}
+      ]},
+      {name:"Metric: feature adoption rate · health"}
+    ]},
+    {name:"EXPAND — where NRR is made", note:"Neel (Unnati support) · health-gated", color:EX, children:[
+      {name:"Two gates: health + contract-execution ≠ expansion"},
+      {name:"8 levers", c:true, children:[
+        {name:"L1 sites · L2 use cases · L3 integrations / PS"},
+        {name:"L4 departments · L5 partner · L6 plan upgrade"},
+        {name:"L7 APIs (per-call) · L8 AI links / credits"}
+      ]},
+      {name:"The 3-layer scan (per account)", note:"stack all three = engineer expansion", c:true, children:[
+        {name:"L1 Quantitative — usage / plan-limit → Lever 6"},
+        {name:"L2 Internal signal mining — email·calls·Slack·WA·tickets"},
+        {name:"L3 External research — sites·depts·systems·peers", note:"the SQM security-team catch"}
+      ]},
+      {name:"Score → judgment → tier", c:true, children:[
+        {name:"Yes / Maybe / No per lever + evidence"},
+        {name:"Judgment: champion · timing · comp risk · health"},
+        {name:"Tier A ~$1M · B ~$500K · C ~$100-200K"}
+      ]},
+      {name:"Champion + exec sponsor (2nd champion = churn firewall)"},
+      {name:"Tech workshops (end users first) — surface the next use case"},
+      {name:"To-done: opp logged + drafted next step"},
+      {name:"Metric: expansion ARR / quarter · NRR"}
+    ]},
+    {name:"RENEW — the 6-month program", note:"Neel (Unnati support) · a program, not an event", color:RN, children:[
+      {name:"Renewal timeline (180 / 90 / 60 / 30-day)", c:true, children:[
+        {name:"M6 health check · build champion"},
+        {name:"M4 value review — ROI narrative"},
+        {name:"M3 commercial conversation (pricing · multi-year)"},
+        {name:"M2 legal / procurement · draft"},
+        {name:"M1 close — no surprises"}
+      ]},
+      {name:"At-risk detection off the health engine → recovery plan"},
+      {name:"Secure base first (PO · dates · terms)"},
+      {name:"Upsell only if seeded a quarter out", note:"seed → structured → pre-warm → confirm", children:[
+        {name:"Never a cold ask ≤30 days from renewal"}
+      ]},
+      {name:"Competitive defense (battle cards)"},
+      {name:"Metric: renewal % · NRR · at-risk $ recovered"}
+    ]}
+  ]
+};
+
+const NODE_W=250, COL_GAP=304, GAP=16, REGION_GAP=46, MX=40, MY=34;
+const stage=document.getElementById('stage'), canvas=document.getElementById('canvas'), svg=document.getElementById('links');
+
+function estH(node){
+  const nameLines=Math.max(1,Math.ceil((node.name||'').length/30));
+  const noteLines=node.note?Math.max(1,Math.ceil(node.note.length/38)):0;
+  return 16+nameLines*16+noteLines*13;
+}
+
+(function init(node,parent){ node.parent=parent; node.color=node.root?"#111111":(node.color||parent.color);
+  (node.children||[]).forEach(c=>init(c,node)); })(DATA,null);
+
+const legend=document.getElementById('legend');
+ZONES.forEach(z=>{ const s=document.createElement('span'); s.innerHTML=`<span class="dot" style="background:${z.color}"></span>${z.name}`; legend.appendChild(s); });
+
+function layout(){
+  let cursor=MY; const visible=[];
+  (function assign(node,depth){
+    visible.push(node); node.x=MX+depth*COL_GAP;
+    const kids=node._collapsed?[]:(node.children||[]);
+    if(!kids.length){ const h=estH(node); node.y=cursor+h/2; cursor+=h+GAP; }
+    else { kids.forEach((k,i)=>{ if(depth===0 && i>0) cursor+=REGION_GAP; assign(k,depth+1); }); node.y=(kids[0].y+kids[kids.length-1].y)/2; }
+  })(DATA,0);
+  return visible;
+}
+
+function render(){
+  const visible=layout();
+  let maxX=0,maxY=0; visible.forEach(n=>{ maxX=Math.max(maxX,n.x+NODE_W); maxY=Math.max(maxY,n.y); });
+  const W=maxX+MX, H=maxY+MY;
+  stage.style.width=W+'px'; stage.style.height=H+'px'; svg.setAttribute('width',W); svg.setAttribute('height',H);
+  let paths='';
+  visible.forEach(n=>{ if(!n.parent) return;
+    const x1=n.parent.x+NODE_W, y1=n.parent.y, x2=n.x, y2=n.y, mx=(x1+x2)/2;
+    paths+=`<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${n.color}" stroke-opacity="0.55" stroke-width="1.4"/>`;
+  });
+  svg.innerHTML=paths;
+  [...stage.querySelectorAll('.node')].forEach(e=>e.remove());
+  visible.forEach(n=>{
+    const d=document.createElement('div');
+    d.className='node'+(n.root?' root':'')+(n.region?' region':'');
+    d.style.left=n.x+'px'; d.style.top=n.y+'px'; d.style.transform='translateY(-50%)';
+    if(!n.root) d.style.borderLeftColor=n.color;
+    d.innerHTML=`<div class="name">${n.name}</div>`+(n.note?`<div class="note">${n.note}</div>`:'');
+    if(n.children&&n.children.length&&n._collapsed){ const b=document.createElement('span'); b.className='badge'; b.textContent='+'+n.children.length; d.appendChild(b); }
+    d.addEventListener('click',ev=>{ ev.stopPropagation(); if(n.children&&n.children.length){ n._collapsed=!n._collapsed; render(); } });
+    stage.appendChild(d);
+  });
+}
+
+function setDefaults(){ (function walk(n){ n._collapsed=!!n.c; (n.children||[]).forEach(walk); })(DATA); }
+function setAll(v){ (function walk(n){ if(n.children&&n.children.length) n._collapsed=v; (n.children||[]).forEach(walk); })(DATA); }
+function collapseRegions(){ (function walk(n,depth){ if(n.children&&n.children.length) n._collapsed = depth>=1; (n.children||[]).forEach(c=>walk(c,depth+1)); })(DATA,0); }
+
+let scale=1, tx=24, ty=300;
+function applyT(){ stage.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`; }
+canvas.addEventListener('wheel',e=>{ e.preventDefault();
+  const rect=canvas.getBoundingClientRect(), mx=e.clientX-rect.left, my=e.clientY-rect.top;
+  const ns=Math.min(2.2,Math.max(0.25,scale*(1-e.deltaY*0.0015)));
+  tx=mx-(mx-tx)*(ns/scale); ty=my-(my-ty)*(ns/scale); scale=ns; applyT();
+},{passive:false});
+let dragging=false,sx,sy;
+canvas.addEventListener('mousedown',e=>{ if(e.target.closest('.node'))return; dragging=true; canvas.classList.add('dragging'); sx=e.clientX-tx; sy=e.clientY-ty; });
+window.addEventListener('mousemove',e=>{ if(!dragging)return; tx=e.clientX-sx; ty=e.clientY-sy; applyT(); });
+window.addEventListener('mouseup',()=>{ dragging=false; canvas.classList.remove('dragging'); });
+
+document.getElementById('expandAll').onclick=()=>{ setAll(false); render(); };
+document.getElementById('collapse').onclick=()=>{ collapseRegions(); render(); };
+document.getElementById('reset').onclick=()=>{ setDefaults(); scale=1; tx=24; ty=300; applyT(); render(); };
+
+setDefaults(); render(); applyT();
+</script>
+</body>
+</html>
